@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stellaris · Atlas de Constelaciones</title>
+<meta name="description" content="Explora las constelaciones del cielo nocturno: mapas estelares interactivos, mitología y guías de observación.">
+<style>
+  :root{
+    --bg:#05060f; --bg2:#0b1026; --card:#101736; --card2:#151d45;
+    --ink:#e8ecf8; --dim:#8b94b8; --accent:#7dd3fc; --accent2:#c084fc;
+    --gold:#fbbf24; --line:rgba(125,211,252,.35);
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--ink);overflow-x:hidden}
+  #sky{position:fixed;inset:0;z-index:0;pointer-events:none}
+  .wrap{position:relative;z-index:1;max-width:1200px;margin:0 auto;padding:0 24px}
+
+  /* Header */
+  header{padding:28px 0;display:flex;align-items:center;justify-content:space-between}
+  .logo{display:flex;align-items:center;gap:12px;font-weight:700;font-size:1.35rem;letter-spacing:.5px}
+  .logo svg{filter:drop-shadow(0 0 8px var(--accent))}
+  .badge{font-size:.72rem;color:var(--dim);border:1px solid rgba(139,148,184,.3);padding:5px 12px;border-radius:99px;backdrop-filter:blur(4px)}
+
+  /* Hero */
+  .hero{padding:70px 0 60px;text-align:center}
+  .hero h1{font-size:clamp(2.2rem,5vw,3.6rem);line-height:1.15;font-weight:800;
+    background:linear-gradient(120deg,#e8ecf8 20%,var(--accent) 55%,var(--accent2) 90%);
+    -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+  .hero p{margin:18px auto 0;max-width:620px;color:var(--dim);font-size:1.05rem;line-height:1.7}
+  .stats{display:flex;gap:36px;justify-content:center;margin-top:36px;flex-wrap:wrap}
+  .stat b{display:block;font-size:1.8rem;color:var(--accent)}
+  .stat span{font-size:.8rem;color:var(--dim);text-transform:uppercase;letter-spacing:1px}
+
+  /* Controls */
+  .controls{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin:10px 0 34px}
+  .search{flex:1;min-width:240px;display:flex;align-items:center;gap:10px;background:var(--card);
+    border:1px solid rgba(125,211,252,.18);border-radius:14px;padding:12px 16px}
+  .search input{flex:1;background:none;border:none;outline:none;color:var(--ink);font-size:.95rem}
+  .search input::placeholder{color:var(--dim)}
+  .filters{display:flex;gap:8px;flex-wrap:wrap}
+  .chip{background:var(--card);border:1px solid rgba(125,211,252,.18);color:var(--dim);
+    padding:10px 16px;border-radius:99px;font-size:.82rem;cursor:pointer;transition:.25s}
+  .chip:hover{border-color:var(--accent);color:var(--ink)}
+  .chip.active{background:linear-gradient(120deg,rgba(125,211,252,.2),rgba(192,132,252,.2));
+    border-color:var(--accent);color:var(--ink)}
+
+  /* Grid */
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:20px;padding-bottom:70px}
+  .card{background:linear-gradient(160deg,var(--card),var(--card2));border:1px solid rgba(125,211,252,.12);
+    border-radius:20px;padding:22px;cursor:pointer;transition:transform .3s,border-color .3s,box-shadow .3s;position:relative;overflow:hidden}
+  .card:hover{transform:translateY(-6px);border-color:var(--accent);box-shadow:0 18px 40px -18px rgba(125,211,252,.35)}
+  .card::after{content:'';position:absolute;top:-40px;right:-40px;width:120px;height:120px;border-radius:50%;
+    background:radial-gradient(circle,rgba(192,132,252,.18),transparent 70%)}
+  .card svg{width:100%;height:150px}
+  .card h3{margin-top:14px;font-size:1.15rem}
+  .card .latin{font-size:.78rem;color:var(--accent2);font-style:italic}
+  .card .meta{margin-top:10px;display:flex;gap:8px;flex-wrap:wrap}
+  .tag{font-size:.68rem;padding:4px 10px;border-radius:99px;background:rgba(125,211,252,.1);color:var(--accent)}
+  .tag.season{background:rgba(251,191,36,.1);color:var(--gold)}
+
+  /* Modal */
+  .overlay{position:fixed;inset:0;background:rgba(3,5,15,.8);backdrop-filter:blur(6px);z-index:50;
+    display:none;align-items:center;justify-content:center;padding:20px}
+  .overlay.open{display:flex;animation:fade .3s}
+  @keyframes fade{from{opacity:0}to{opacity:1}}
+  .modal{background:linear-gradient(160deg,#0d1330,#141b42);border:1px solid rgba(125,211,252,.25);
+    border-radius:24px;max-width:860px;width:100%;max-height:90vh;overflow-y:auto;padding:34px;position:relative;
+    animation:up .35s}
+  @keyframes up{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
+  .close{position:absolute;top:18px;right:18px;background:rgba(125,211,252,.1);border:none;color:var(--ink);
+    width:38px;height:38px;border-radius:50%;font-size:1.1rem;cursor:pointer;transition:.2s}
+  .close:hover{background:rgba(125,211,252,.25)}
+  .modal-grid{display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:start}
+  @media(max-width:720px){.modal-grid{grid-template-columns:1fr}}
+  .modal h2{font-size:1.9rem}.modal .latin{color:var(--accent2);font-style:italic}
+  .chartbox{background:radial-gradient(circle at 50% 40%,#111a3f,#070b1e);border-radius:18px;padding:14px;border:1px solid rgba(125,211,252,.15)}
+  .chartbox svg{width:100%;height:auto;display:block}
+  .stars-list{margin-top:16px}
+  .stars-list li{list-style:none;display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px dashed rgba(139,148,184,.2);font-size:.9rem}
+  .stars-list li span{color:var(--dim)}
+  .myth{margin-top:18px;color:#c3c9e2;line-height:1.75;font-size:.95rem}
+  .facts{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:18px}
+  .fact{background:rgba(125,211,252,.06);border-radius:12px;padding:12px 14px}
+  .fact b{display:block;font-size:.7rem;color:var(--dim);text-transform:uppercase;letter-spacing:1px;margin-bottom:4px}
+  .fact span{font-size:.9rem}
+
+  footer{border-top:1px solid rgba(139,148,184,.15);padding:30px 0;text-align:center;color:var(--dim);font-size:.82rem}
+  .empty{text-align:center;color:var(--dim);padding:50px 0;grid-column:1/-1}
+</style>
+</head>
+<body>
+<canvas id="sky"></canvas>
+<div class="wrap">
+  <header>
+    <div class="logo">
+      <svg width="30" height="30" viewBox="0 0 24 24" fill="none"><path d="M12 2l2.4 6.2L21 9.3l-5 4.4 1.6 6.5L12 16.8 6.4 20.2 8 13.7 3 9.3l6.6-1.1L12 2z" fill="#7dd3fc"/></svg>
+      Stellaris
+    </div>
+    <div class="badge">Atlas interactivo del cielo nocturno</div>
+  </header>
+
+  <section class="hero">
+    <h1>Explora las constelaciones<br>del universo</h1>
+    <p>Mapas estelares interactivos, estrellas principales y la mitología detrás de las figuras que han guiado a la humanidad durante milenios.</p>
+    <div class="stats">
+      <div class="stat"><b id="count">12</b><span>Constelaciones</span></div>
+      <div class="stat"><b>88</b><span>Oficiales (IAU)</span></div>
+      <div class="stat"><b>2</b><span>Hemisferios</span></div>
+    </div>
+  </section>
+
+  <div class="controls">
+    <div class="search">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8b94b8" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+      <input id="q" type="text" placeholder="Buscar constelación o estrella…">
+    </div>
+    <div class="filters" id="filters">
+      <button class="chip active" data-f="all">Todas</button>
+      <button class="chip" data-f="norte">Hemisferio norte</button>
+      <button class="chip" data-f="sur">Hemisferio sur</button>
+      <button class="chip" data-f="zodiaco">Zodiaco</button>
+    </div>
+  </div>
+
+  <main class="grid" id="grid"></main>
+
+  <footer>Stellaris · Atlas de constelaciones · Desplegado en la nube ✦ Datos con fines educativos</footer>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="modal" id="modal"></div>
+</div>
+
+<script>
+/* ---------- Datos: 12 constelaciones ---------- */
+const C = [
+{n:"Orión",l:"Orion",h:"ambos",z:false,temp:"Invierno (N) / Verano (S)",meses:"Dic – Feb",area:"594°²",brillante:"Rigel",
+ desc:"El Cazador, la constelación más reconocible del cielo. Su cinturón de tres estrellas alineadas es visible desde todo el planeta.",
+ mito:"En la mitología griega, Orión era un cazador gigante hijo de Poseidón. Presumió de poder matar a cualquier animal, y Gea envió un escorpión que lo mató. Zeus colocó a ambos en el cielo en lados opuestos: cuando Escorpio sale, Orión huye por el horizonte.",
+ stars:[{n:"Betelgeuse",m:0.42,x:35,y:20},{n:"Bellatrix",m:1.64,x:65,y:22},{n:"Alnitak",m:1.77,x:44,y:45},{n:"Alnilam",m:1.69,x:50,y:47},{n:"Mintaka",m:2.23,x:56,y:49},{n:"Nébula de Orión",m:4.0,x:50,y:60},{n:"Saiph",m:2.09,x:40,y:76},{n:"Rigel",m:0.13,x:62,y:79}],
+ lines:[[0,2],[1,4],[2,3],[3,4],[2,6],[4,7],[6,7],[0,1],[3,5]]},
+{n:"Osa Mayor",l:"Ursa Major",h:"norte",z:false,temp:"Primavera (N)",meses:"Mar – May",area:"1.280°²",brillante:"Alioth",
+ desc:"El famoso asterismo del Carro (Big Dipper) forma su parte más visible. Sus estrellas Dubhe y Merak apuntan a la Estrella Polar.",
+ mito:"Calisto, una ninfa amada por Zeus, fue transformada en osa por los celos de Hera. Cuando su hijo Arcas estuvo a punto de cazarla, Zeus la elevó al cielo. Hera convenció a Poseidón de prohibirle bañarse en el mar, y por eso nunca se oculta en el horizonte norte.",
+ stars:[{n:"Dubhe",m:1.79,x:20,y:33},{n:"Merak",m:2.37,x:21,y:55},{n:"Phecda",m:2.44,x:43,y:58},{n:"Megrez",m:3.31,x:46,y:37},{n:"Alioth",m:1.77,x:63,y:31},{n:"Mizar",m:2.27,x:79,y:29},{n:"Alkaid",m:1.86,x:93,y:18}],
+ lines:[[0,1],[1,2],[2,3],[3,0],[3,4],[4,5],[5,6]]},
+{n:"Casiopea",l:"Cassiopeia",h:"norte",z:false,temp:"Otoño (N)",meses:"Sep – Nov",area:"598°²",brillante:"Schedar",
+ desc:"Su inconfundible forma de W (o M) la hace circumpolar en latitudes norteñas: visible casi toda la noche, todo el año.",
+ mito:"Casiopea, reina de Etiopía, presumió de ser más bella que las Nereidas. Poseidón, ofendido, la castigó a girar alrededor del polo celestial cabeza abajo durante la mitad del año, sentada en su trono.",
+ stars:[{n:"Caph",m:2.27,x:8,y:62},{n:"Schedar",m:2.24,x:29,y:33},{n:"Gamma Cas",m:2.47,x:50,y:56},{n:"Ruchbah",m:2.68,x:71,y:31},{n:"Segin",m:3.38,x:92,y:52}],
+ lines:[[0,1],[1,2],[2,3],[3,4]]},
+{n:"Escorpio",l:"Scorpius",h:"ambos",z:true,temp:"Verano (N) / Invierno (S)",meses:"Jun – Ago",area:"497°²",brillante:"Antares",
+ desc:"Una de las pocas constelaciones que realmente se parece a su nombre: la cola curva del escorpión se sumerge en la Vía Láctea.",
+ mito:"El escorpión enviado por Gea (o Artemisa) para matar a Orión. Antares, su corazón rojizo, significa “rival de Ares (Marte)” por su color similar al planeta rojo.",
+ stars:[{n:"Acrab",m:2.62,x:24,y:18},{n:"Dschubba",m:2.32,x:30,y:27},{n:"Pi Sco",m:2.89,x:36,y:33},{n:"Antares",m:0.96,x:47,y:52},{n:"Paikauhale",m:2.89,x:56,y:63},{n:"Larawag",m:2.29,x:58,y:74},{n:"Shaula",m:1.62,x:47,y:87},{n:"Lesath",m:2.69,x:40,y:84}],
+ lines:[[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7],[5,7]]},
+{n:"Cruz del Sur",l:"Crux",h:"sur",z:false,temp:"Otoño (S)",meses:"Mar – Jun",area:"68°²",brillante:"Acrux",
+ desc:"La constelación más pequeña del cielo, pero la más famosa del hemisferio sur: figura en las banderas de Australia, Brasil y Nueva Zelanda.",
+ mito:"Para los pueblos australes era un ancla, un emú o una palma. Los navegantes europeos la usaban para hallar el polo sur celeste prolongando su eje mayor cuatro veces y media.",
+ stars:[{n:"Gacrux",m:1.63,x:50,y:18},{n:"Mimosa",m:1.25,x:28,y:48},{n:"Delta Cru",m:2.79,x:72,y:46},{n:"Acrux",m:0.76,x:50,y:82}],
+ lines:[[0,3],[1,2]]},
+{n:"Lira",l:"Lyra",h:"norte",z:false,temp:"Verano (N)",meses:"Jul – Sep",area:"286°²",brillante:"Vega",
+ desc:"Pequeña pero brillante: alberga a Vega, una de las estrellas del Triángulo de Verano, y el famoso Anillo (M57).",
+ mito:"La lira de Orfeo, cuya música conmovía a las piedras. Tras su muerte, Zeus colocó el instrumento en el cielo. Vega fue la Estrella Polar hace 12.000 años y volverá a serlo por la precesión terrestre.",
+ stars:[{n:"Vega",m:0.03,x:28,y:26},{n:"Sheliak",m:3.52,x:44,y:48},{n:"Sulafat",m:3.24,x:60,y:42},{n:"Delta Lyr",m:4.3,x:62,y:58},{n:"Epsilon Lyr",m:4.59,x:36,y:36}],
+ lines:[[0,4],[4,1],[1,2],[2,3],[3,1]]},
+{n:"Cisne",l:"Cygnus",h:"norte",z:false,temp:"Verano (N)",meses:"Jul – Oct",area:"804°²",brillante:"Deneb",
+ desc:"La Cruz del Norte vuela a lo largo de la Vía Láctea. Deneb, su cola, es una de las estrellas más luminosas conocidas.",
+ mito:"Zeus se transformó en cisne para acercarse a Leda. También se asocia con Orfeo, convertido en cisne tras su muerte para reunirse con su lira en el cielo.",
+ stars:[{n:"Deneb",m:1.25,x:18,y:16},{n:"Delta Cyg",m:2.87,x:34,y:64},{n:"Sadr",m:2.23,x:50,y:50},{n:"Gienah",m:2.48,x:66,y:36},{n:"Albireo",m:3.05,x:82,y:84}],
+ lines:[[0,2],[2,4],[1,2],[2,3]]},
+{n:"Águila",l:"Aquila",h:"ambos",z:false,temp:"Verano (N)",meses:"Jul – Sep",area:"652°²",brillante:"Altair",
+ desc:"Altair, su estrella alfa, es el vértice sur del Triángulo de Verano y una de las estrellas más cercanas, a solo 17 años luz.",
+ mito:"El águila de Zeus, portadora de sus rayos, que raptó al joven Ganímedes para servir como copero de los dioses en el Olimpo.",
+ stars:[{n:"Theta Aql",m:3.24,x:38,y:28},{n:"Altair",m:0.77,x:50,y:50},{n:"Tarazed",m:2.72,x:58,y:38},{n:"Alshain",m:3.71,x:55,y:62},{n:"Delta Aql",m:3.36,x:35,y:58},{n:"Zeta Aql",m:2.99,x:62,y:76}],
+ lines:[[0,1],[2,1],[1,3],[1,4],[3,5]]},
+{n:"Tauro",l:"Taurus",h:"norte",z:true,temp:"Invierno (N)",meses:"Nov – Ene",area:"797°²",brillante:"Aldebarán",
+ desc:"El toro celeste con el ojo rojo de Aldebarán, el cúmulo de las Híades y las Pléyades, visibles a simple vista.",
+ mito:"El toro blanco en que se transformó Zeus para raptar a Europa y llevarla a Creta. Las Pléyades son las siete hijas de Atlas, perseguidas por Orión a través del cielo.",
+ stars:[{n:"Lambda Tau",m:3.47,x:18,y:22},{n:"Aldebarán",m:0.85,x:37,y:46},{n:"Gamma Tau",m:3.65,x:48,y:56},{n:"Zeta Tau",m:3.0,x:74,y:28},{n:"Elnath",m:1.68,x:52,y:12},{n:"Pléyades",m:2.87,x:84,y:14}],
+ lines:[[0,1],[1,3],[1,4],[2,4],[3,5]]},
+{n:"Géminis",l:"Gemini",h:"norte",z:true,temp:"Invierno (N)",meses:"Dic – Feb",area:"514°²",brillante:"Pólux",
+ desc:"Los gemelos Cástor y Pólux, dos estrellas brillantes casi paralelas que coronan dos figuras unidas de la mano.",
+ mito:"Cástor y Pólux, los Dioscuros. Cástor era mortal y Pólux inmortal; cuando Cástor murió, Pólux pidió compartir su inmortalidad y Zeus los unió para siempre en el cielo.",
+ stars:[{n:"Cástor",m:1.58,x:28,y:18},{n:"Pólux",m:1.14,x:42,y:24},{n:"Alhena",m:1.92,x:36,y:74},{n:"Wasat",m:3.53,x:46,y:52},{n:"Mebsuta",m:3.06,x:30,y:42},{n:"Tejat",m:2.87,x:50,y:78}],
+ lines:[[0,4],[4,5],[1,3],[3,5],[4,3],[0,1],[4,2]]},
+{n:"Leo",l:"Leo",h:"norte",z:true,temp:"Primavera (N)",meses:"Feb – Abr",area:"947°²",brillante:"Regulus",
+ desc:"La hoz (asterismo de la Hoz) dibuja la melena del león, con Regulus, “la pequeña reina”, marcando su corazón.",
+ mito:"El león de Nemea, de piel impenetrable, estrangulado por Hércules en el primero de sus doce trabajos. Zeus lo honró colocándolo entre las estrellas.",
+ stars:[{n:"Eta Leo",m:3.48,x:72,y:18},{n:"Algieba",m:2.08,x:63,y:22},{n:"Adhafera",m:3.43,x:56,y:30},{n:"Ras Elased",m:2.97,x:52,y:40},{n:"Regulus",m:1.35,x:48,y:58},{n:"Zosma",m:2.56,x:30,y:44},{n:"Denebola",m:2.11,x:14,y:52}],
+ lines:[[0,1],[1,2],[2,3],[3,4],[4,1],[4,5],[5,6],[6,4]]},
+{n:"Sagitario",l:"Sagittarius",h:"sur",z:true,temp:"Verano (N) / Invierno (S)",meses:"Jul – Sep",area:"867°²",brillante:"Kaus Australis",
+ desc:"El centauro arquero apunta al corazón de la galaxia: el centro de la Vía Láctea se encuentra en su dirección.",
+ mito:"El centauro Quirón, sabio maestro de héroes como Aquiles y Hércules, inmortalizado con su arco tensado. Su “tetera” es uno de los asterismos más queridos del verano austral.",
+ stars:[{n:"Kaus Borealis",m:2.81,x:38,y:24},{n:"Nunki",m:2.05,x:52,y:38},{n:"Ascella",m:2.6,x:62,y:50},{n:"Kaus Media",m:2.7,x:50,y:58},{n:"Kaus Australis",m:1.85,x:38,y:66},{n:"Alnasl",m:2.98,x:24,y:52},{n:"Phi Sgr",m:3.17,x:44,y:44}],
+ lines:[[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,0],[6,1],[3,6]]}
+];
+
+/* ---------- Render de tarjetas ---------- */
+const grid=document.getElementById('grid');
+function starR(m){return Math.max(1.4,6.2-m*1.15)}
+function miniSVG(c){
+  const pts=c.stars.map(s=>`<circle cx="${s.x}" cy="${s.y}" r="${starR(s.m)}" fill="#e8ecf8"/>`).join('');
+  const lns=c.lines.map(([a,b])=>`<line x1="${c.stars[a].x}" y1="${c.stars[a].y}" x2="${c.stars[b].x}" y2="${c.stars[b].y}" stroke="var(--line)" stroke-width=".8"/>`).join('');
+  return `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet">${lns}${pts}</svg>`;
+}
+function cardHTML(c,i){
+  const hemi=c.h==='norte'?'Hemisferio norte':c.h==='sur'?'Hemisferio sur':'Ambos hemisferios';
+  return `<article class="card" data-i="${i}">
+    ${miniSVG(c)}
+    <h3>${c.n}</h3><div class="latin">${c.l}</div>
+    <div class="meta">
+      <span class="tag">${hemi}</span>
+      ${c.z?'<span class="tag season">Zodiaco</span>':''}
+      <span class="tag season">${c.temp}</span>
+    </div>
+  </article>`;
+}
+function render(list){
+  grid.innerHTML=list.length?list.map(([c,i])=>cardHTML(c,i)).join('')
+    :'<div class="empty">✦ No se encontraron constelaciones con esos criterios.</div>';
+}
+let filter='all', query='';
+function apply(){
+  const q=query.toLowerCase();
+  const list=C.map((c,i)=>[c,i]).filter(([c])=>{
+    const okF=filter==='all'||(filter==='zodiaco'?c.z:(c.h===filter||c.h==='ambos'));
+    const okQ=!q||c.n.toLowerCase().includes(q)||c.l.toLowerCase().includes(q)||c.stars.some(s=>s.n.toLowerCase().includes(q));
+    return okF&&okQ;
+  });
+  render(list);
+}
+document.getElementById('filters').addEventListener('click',e=>{
+  const b=e.target.closest('.chip'); if(!b)return;
+  document.querySelectorAll('.chip').forEach(x=>x.classList.remove('active'));
+  b.classList.add('active'); filter=b.dataset.f; apply();
+});
+document.getElementById('q').addEventListener('input',e=>{query=e.target.value;apply()});
+document.getElementById('count').textContent=C.length;
+
+/* ---------- Modal ---------- */
+const overlay=document.getElementById('overlay'),modal=document.getElementById('modal');
+function chartSVG(c){
+  const lns=c.lines.map(([a,b])=>`<line x1="${c.stars[a].x}" y1="${c.stars[a].y}" x2="${c.stars[b].x}" y2="${c.stars[b].y}" stroke="rgba(125,211,252,.5)" stroke-width=".7"/>`).join('');
+  const pts=c.stars.map(s=>`<circle cx="${s.x}" cy="${s.y}" r="${starR(s.m)}" fill="#fff"><animate attributeName="opacity" values="1;.55;1" dur="${(2+s.m).toFixed(1)}s" repeatCount="indefinite"/></circle><text x="${s.x+2.5}" y="${s.y-2.5}" font-size="3.4" fill="#8b94b8" font-family="inherit">${s.n}</text>`).join('');
+  return `<svg viewBox="-2 -6 108 112" preserveAspectRatio="xMidYMid meet">${lns}${pts}</svg>`;
+}
+function openModal(i){
+  const c=C[i];
+  const hemi=c.h==='norte'?'Hemisferio norte':c.h==='sur'?'Hemisferio sur':'Ambos hemisferios';
+  modal.innerHTML=`
+    <button class="close" onclick="closeModal()">✕</button>
+    <h2>${c.n}</h2><div class="latin">${c.l}</div>
+    <div class="modal-grid" style="margin-top:20px">
+      <div class="chartbox">${chartSVG(c)}</div>
+      <div>
+        <p style="color:#c3c9e2;line-height:1.7;font-size:.95rem">${c.desc}</p>
+        <div class="facts">
+          <div class="fact"><b>Mejor época</b><span>${c.meses}</span></div>
+          <div class="fact"><b>Visibilidad</b><span>${hemi}</span></div>
+          <div class="fact"><b>Área</b><span>${c.area}</span></div>
+          <div class="fact"><b>Estrella α</b><span>${c.brillante}</span></div>
+        </div>
+        <ul class="stars-list">${c.stars.slice(0,5).map(s=>`<li>${s.n}<span>mag ${s.m.toFixed(2)}</span></li>`).join('')}</ul>
+      </div>
+    </div>
+    <p class="myth"><b style="color:var(--accent)">Mitología · </b>${c.mito}</p>`;
+  overlay.classList.add('open'); document.body.style.overflow='hidden';
+}
+function closeModal(){overlay.classList.remove('open');document.body.style.overflow=''}
+grid.addEventListener('click',e=>{const t=e.target.closest('.card');if(t)openModal(+t.dataset.i)});
+overlay.addEventListener('click',e=>{if(e.target===overlay)closeModal()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
+
+/* ---------- Cielo estrellado ---------- */
+const cv=document.getElementById('sky'),ctx=cv.getContext('2d');let stars=[];
+function initSky(){
+  cv.width=innerWidth;cv.height=innerHeight;stars=[];
+  const n=Math.min(240,innerWidth/5|0);
+  for(let i=0;i<n;i++)stars.push({x:Math.random()*cv.width,y:Math.random()*cv.height,r:Math.random()*1.3+.3,p:Math.random()*Math.PI*2,s:.008+Math.random()*.02});
+}
+function draw(){
+  ctx.clearRect(0,0,cv.width,cv.height);
+  const g=ctx.createLinearGradient(0,0,0,cv.height);
+  g.addColorStop(0,'#070a1c');g.addColorStop(.5,'#05060f');g.addColorStop(1,'#090617');
+  ctx.fillStyle=g;ctx.fillRect(0,0,cv.width,cv.height);
+  for(const s of stars){
+    s.p+=s.s;const a=.35+Math.sin(s.p)*.3;
+    ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,7);ctx.fillStyle=`rgba(232,236,248,${a})`;ctx.fill();
+  }
+  requestAnimationFrame(draw);
+}
+addEventListener('resize',initSky);initSky();draw();apply();
+</script>
+</body>
+</html>
